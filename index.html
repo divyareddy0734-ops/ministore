@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DevShelf – Mini Store</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef2f6;--surface:#fff;--ink:#1a1d3a;--muted:#5d6480;--brand:#2b2d8e;--accent:#ffb400;--line:#d6dce6;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12142b;--surface:#1c1f3f;--ink:#eef0ff;--muted:#a3a9cc;--brand:#8e92ff;--line:#33376b}}
+:root[data-theme="dark"]{--bg:#12142b;--surface:#1c1f3f;--ink:#eef0ff;--muted:#a3a9cc;--brand:#8e92ff;--line:#33376b}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Bricolage Grotesque',system-ui,sans-serif;line-height:1.5}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;max-width:1000px;margin:0 auto}
+h1{margin:0;font-size:1.7rem;font-weight:800;letter-spacing:-.5px}
+h1 span{color:var(--brand)}
+.sub{margin:0 20px 8px;max-width:1000px;color:var(--muted)}
+main{max-width:1000px;margin:0 auto;padding:0 20px 40px;display:grid;grid-template-columns:1fr 300px;gap:24px}
+@media(max-width:800px){main{grid-template-columns:1fr}}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+input,button{font:inherit}
+input[type=search]{flex:1;min-width:140px;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
+.chip{padding:8px 14px;border:1px solid var(--line);border-radius:99px;background:var(--surface);color:var(--ink);cursor:pointer}
+.chip[aria-pressed=true]{background:var(--brand);color:#fff;border-color:var(--brand)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:4px}
+.emoji{font-size:2.6rem;text-align:center}
+.card h3{margin:0;font-size:1rem}
+.price{font-weight:800}
+.btn{padding:8px 12px;border:0;border-radius:8px;background:var(--accent);color:#1a1d3a;font-weight:600;cursor:pointer;margin-top:auto}
+button:focus-visible,input:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+aside{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;align-self:start;position:sticky;top:12px}
+aside h2{margin:0 0 10px;font-size:1.1rem}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.qty button{width:26px;height:26px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer}
+.total{display:flex;justify-content:space-between;font-weight:800;font-size:1.1rem;margin:12px 0}
+.empty{color:var(--muted)}
+.theme{background:none;border:1px solid var(--line);border-radius:8px;padding:6px 10px;color:var(--ink);cursor:pointer}
+#msg{min-height:1.4em;color:var(--brand);font-weight:600}
+</style>
+</head>
+<body>
+<header><h1>Dev<span>Shelf</span></h1><button class="theme" id="theme" aria-label="Toggle theme">Theme</button></header>
+<p class="sub">A mini store: browse products, search, filter, and fill your cart.</p>
+<main>
+<section>
+  <div class="tools">
+    <input type="search" id="q" placeholder="Search products" aria-label="Search products">
+    <div id="chips" role="group" aria-label="Categories"></div>
+  </div>
+  <div class="grid" id="grid"></div>
+</section>
+<aside aria-live="polite">
+  <h2>Your cart</h2>
+  <div id="cart"></div>
+  <div class="total"><span>Total</span><span id="total">₹0</span></div>
+  <button class="btn" id="checkout" style="width:100%">Place order</button>
+  <div id="msg"></div>
+</aside>
+</main>
+<script>
+const PRODUCTS=[
+{id:1,name:".NET Hoodie",cat:"Wear",price:1499,e:"🧥"},
+{id:2,name:"Azure Cap",cat:"Wear",price:499,e:"🧢"},
+{id:3,name:"Angular Mug",cat:"Desk",price:399,e:"☕"},
+{id:4,name:"Laptop Stand",cat:"Desk",price:899,e:"💻"},
+{id:5,name:"Mechanical Keyboard",cat:"Desk",price:3499,e:"⌨️"},
+{id:6,name:"USB-C Hub",cat:"Desk",price:1299,e:"🔌"},
+{id:7,name:"C# Sticker Pack",cat:"Stationery",price:149,e:"🏷️"},
+{id:8,name:"Code Notebook",cat:"Stationery",price:249,e:"📓"}];
+const CATS=["All","Wear","Desk","Stationery"];
+let cat="All",query="",cart={};
+try{cart=JSON.parse(localStorage.getItem("devshelf-cart")||"{}")}catch(e){cart={}}
+const $=id=>document.getElementById(id);
+const inr=n=>"₹"+n.toLocaleString("en-IN");
+function save(){try{localStorage.setItem("devshelf-cart",JSON.stringify(cart))}catch(e){}}
+function chips(){$("chips").innerHTML=CATS.map(c=>`<button class="chip" aria-pressed="${c===cat}" data-c="${c}">${c}</button>`).join(" ")}
+function products(){
+  const list=PRODUCTS.filter(p=>(cat==="All"||p.cat===cat)&&p.name.toLowerCase().includes(query));
+  $("grid").innerHTML=list.length?list.map(p=>`<div class="card"><div class="emoji">${p.e}</div><h3>${p.name}</h3><div>${p.cat}</div><div class="price">${inr(p.price)}</div><button class="btn" data-add="${p.id}">Add to cart</button></div>`).join(""):'<p class="empty">No products match your search.</p>';
+}
+function renderCart(){
+  const ids=Object.keys(cart);
+  $("cart").innerHTML=ids.length?ids.map(id=>{const p=PRODUCTS.find(x=>x.id==id);return `<div class="row"><span>${p.e} ${p.name}<br><small>${inr(p.price)}</small></span><span class="qty"><button data-dec="${id}" aria-label="Remove one">−</button> ${cart[id]} <button data-inc="${id}" aria-label="Add one">+</button></span></div>`}).join(""):'<p class="empty">Your cart is empty. Add something from the list.</p>';
+  $("total").textContent=inr(ids.reduce((s,id)=>s+PRODUCTS.find(x=>x.id==id).price*cart[id],0));
+  save();
+}
+document.addEventListener("click",e=>{
+  const t=e.target;$("msg").textContent="";
+  if(t.dataset.c){cat=t.dataset.c;chips();products()}
+  if(t.dataset.add){cart[t.dataset.add]=(cart[t.dataset.add]||0)+1;renderCart()}
+  if(t.dataset.inc){cart[t.dataset.inc]++;renderCart()}
+  if(t.dataset.dec){if(--cart[t.dataset.dec]<=0)delete cart[t.dataset.dec];renderCart()}
+});
+$("q").addEventListener("input",e=>{query=e.target.value.trim().toLowerCase();products()});
+$("checkout").addEventListener("click",()=>{
+  if(!Object.keys(cart).length){$("msg").textContent="Add at least one item first.";return}
+  cart={};renderCart();$("msg").textContent="Order placed. Thank you!";
+});
+$("theme").addEventListener("click",()=>{
+  const r=document.documentElement,dark=getComputedStyle(r).getPropertyValue("--bg").trim()==="#12142b";
+  r.setAttribute("data-theme",dark?"light":"dark");
+});
+chips();products();renderCart();
+</script>
+</body>
+</html>
